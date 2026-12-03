@@ -12,16 +12,17 @@ import {
   Query,
 } from '@nestjs/common';
 
-import { FotosService } from './fotos.service.js';
-import { CreateFotoDto } from './dto/create-foto.dto.js';
-import { UpdateFotoDto } from './dto/update-foto.dto.js';
-import { QueryFotosDto } from './dto/query-fotos.dto.js';
-
+import { Public, Roles } from '../auth/decorators.js';
 import {
-  Public,
-  Roles,
-} from '../auth/decorators.js';
+  UsuarioActual,
+  type UsuarioJwt,
+} from '../auth/usuario-actual.decorator.js';
 import { Rol } from '../usuarios/entities/usuario.entity.js';
+
+import { CreateFotoDto } from './dto/create-foto.dto.js';
+import { QueryFotosDto } from './dto/query-fotos.dto.js';
+import { UpdateFotoDto } from './dto/update-foto.dto.js';
+import { FotosService } from './fotos.service.js';
 
 @Controller('fotos')
 export class FotosController {
@@ -45,24 +46,30 @@ export class FotosController {
     return this.fotosService.findOne(id);
   }
 
-  // Requiere sesión
   @Post()
   create(
     @Body() dto: CreateFotoDto,
+    @UsuarioActual() usuario: UsuarioJwt,
   ) {
-    return this.fotosService.create(dto);
+    return this.fotosService.create(
+      dto,
+      usuario.sub,
+    );
   }
 
-  // Requiere sesión
   @Patch(':id')
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateFotoDto,
+    @UsuarioActual() usuario: UsuarioJwt,
   ) {
-    return this.fotosService.update(id, dto);
+    return this.fotosService.update(
+      id,
+      dto,
+      usuario,
+    );
   }
 
-  // Solo administradores
   @Roles(Rol.ADMIN)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)

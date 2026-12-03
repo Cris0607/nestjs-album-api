@@ -10,6 +10,7 @@ import {
 } from 'typeorm';
 
 import { Album } from '../../albumes/entities/album.entity.js';
+import { Usuario } from '../../usuarios/entities/usuario.entity.js';
 import { Etiqueta } from './etiqueta.entity.js';
 
 @Entity('fotos')
@@ -20,33 +21,56 @@ export class Foto {
   @Column({ length: 100 })
   titulo: string;
 
-  @Column({ type: 'text', nullable: true })
-  descripcion: string | null;
+  @Column({ nullable: true })
+  descripcion?: string;
 
-  @Column({ type: 'real', default: 0 })
+  @Column({
+    type: 'real',
+    default: 0,
+  })
   calificacion: number;
 
   @Column()
   ruta: string;
 
-  @Column({ type: 'text', nullable: true })
-  fotografo: string | null;
+  @Column({ nullable: true })
+  fotografo?: string;
 
-  // N:1 Muchas fotos pertenecen a un álbum
-  @ManyToOne(() => Album, (album) => album.fotos, {
-    onDelete: 'SET NULL',
-    nullable: true,
-  })
-  album: Album | null;
+  @ManyToOne(
+    () => Album,
+    (album) => album.fotos,
+    {
+      nullable: true,
+      onDelete: 'SET NULL',
+    },
+  )
+  album?: Album | null;
 
-  // N:M Una foto tiene muchas etiquetas y viceversa
-  @ManyToMany(() => Etiqueta, (etiqueta) => etiqueta.fotos)
+  @ManyToMany(
+    () => Etiqueta,
+    (etiqueta) => etiqueta.fotos,
+  )
   @JoinTable({
     name: 'fotos_etiquetas',
-    joinColumn: { name: 'foto_id' },
-    inverseJoinColumn: { name: 'etiqueta_id' },
+    joinColumn: {
+      name: 'foto_id',
+      referencedColumnName: 'id',
+    },
+    inverseJoinColumn: {
+      name: 'etiqueta_id',
+      referencedColumnName: 'id',
+    },
   })
   etiquetas: Etiqueta[];
+
+  @ManyToOne(
+    () => Usuario,
+    {
+      nullable: true,
+      onDelete: 'SET NULL',
+    },
+  )
+  autor?: Usuario | null;
 
   @CreateDateColumn()
   creadoEn: Date;
