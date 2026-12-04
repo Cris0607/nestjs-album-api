@@ -1,5 +1,6 @@
-import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import helmet from 'helmet';
 
 import { AppModule } from './app.module.js';
 import { TypeOrmExceptionFilter } from './common/typeorm-exception.filter.js';
@@ -9,6 +10,16 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api');
 
+  // Seguridad
+  app.use(helmet());
+
+  app.enableCors({
+    origin:
+      process.env.CORS_ORIGIN?.split(',') ??
+      'http://localhost:4200',
+  });
+
+  // Validación global
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -17,6 +28,7 @@ async function bootstrap() {
     }),
   );
 
+  // Manejo de errores de PostgreSQL
   app.useGlobalFilters(
     new TypeOrmExceptionFilter(),
   );
