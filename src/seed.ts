@@ -11,75 +11,138 @@ import {
   Usuario,
 } from './usuarios/entities/usuario.entity.js';
 
+const produccion =
+  process.env.NODE_ENV === 'production';
+
+const databaseUrl = process.env.DATABASE_URL;
+
+const claveAdmin = produccion
+  ? process.env.SEED_ADMIN_PASSWORD
+  : 'Admin12345';
+
+if (produccion) {
+  if (!databaseUrl) {
+    throw new Error(
+      'DATABASE_URL es obligatoria en produccion',
+    );
+  }
+
+  const url = new URL(databaseUrl);
+
+  if (!url.hostname.endsWith('.neon.tech')) {
+    throw new Error(
+      'El destino de produccion debe ser Neon',
+    );
+  }
+
+  if (
+    !claveAdmin ||
+    claveAdmin.length < 16 ||
+    Buffer.byteLength(claveAdmin, 'utf8') > 72
+  ) {
+    throw new Error(
+      'Configura una contraseña segura mediante SEED_ADMIN_PASSWORD',
+    );
+  }
+} else if (databaseUrl) {
+  throw new Error(
+    'No se permite ejecutar el seed de desarrollo con DATABASE_URL',
+  );
+}
+
 const app =
   await NestFactory.createApplicationContext(
     AppModule,
   );
 
-const ds = app.get(DataSource);
+try {
+  const ds = app.get(DataSource);
 
-await ds.query(
-  'TRUNCATE fotos_etiquetas, fotos, etiquetas, albumes, usuarios RESTART IDENTITY CASCADE',
-);
+  await ds.transaction(async (manager) => {
+    if (produccion) {
+      await manager.query(
+        'LOCK TABLE fotos_etiquetas, fotos, etiquetas, albumes, usuarios IN SHARE ROW EXCLUSIVE MODE',
+      );
 
-const albumes = await ds
-  .getRepository(Album)
-  .save(
-    [
-      'Viajes',
-      'Guayaquil',
-      'Naturaleza',
-    ].map((nombre) => ({ nombre })),
-  );
+      const cantidades = await Promise.all([
+        manager.getRepository(Foto).count(),
+        manager.getRepository(Album).count(),
+        manager.getRepository(Etiqueta).count(),
+        manager.getRepository(Usuario).count(),
+      ]);
 
-const etiquetas = await ds
-  .getRepository(Etiqueta)
-  .save(
-    [
-      'playa',
-      'ciudad',
-      'noche',
-      'cielo',
-      'montaña',
-      'río',
-    ].map((texto) => ({ texto })),
-  );
+      if (cantidades.some((cantidad) => cantidad > 0)) {
+        throw new Error(
+          'La base de produccion contiene datos. Seed cancelado.',
+        );
+      }
+    } else {
+      await manager.query(
+        'TRUNCATE fotos_etiquetas, fotos, etiquetas, albumes, usuarios RESTART IDENTITY CASCADE',
+      );
+    }
 
-const passwordAdmin = await bcrypt.hash(
-  'Admin12345',
-  10,
-);
+    const albumes = await manager
+      .getRepository(Album)
+      .save(
+        [
+          'Viajes',
+          'Guayaquil',
+          'Naturaleza',
+        ].map((nombre) => ({ nombre })),
+      );
 
-await ds.getRepository(Usuario).save({
-  nombre: 'Administrador',
-  email: 'admin@album.com',
-  password: passwordAdmin,
-  rol: Rol.ADMIN,
-});
+    const etiquetas = await manager
+      .getRepository(Etiqueta)
+      .save(
+        [
+          'playa',
+          'ciudad',
+          'noche',
+          'cielo',
+          'montaña',
+          'río',
+        ].map((texto) => ({ texto })),
+      );
 
-const azar = <T>(lista: T[]) =>
-  lista[
-    Math.floor(Math.random() * lista.length)
-  ];
+    const passwordAdmin = await bcrypt.hash(
+      claveAdmin!,
+      10,
+    );
 
-for (let i = 1; i <= 20; i++) {
-  await ds.getRepository(Foto).save({
-    titulo: `Foto ${i}`,
-    calificacion:
-      Math.round(Math.random() * 50) / 10,
-    ruta: `https://picsum.photos/id/${i * 10}/600/400`,
-    album: azar(albumes),
-    etiquetas: [
-      ...new Set([
-        azar(etiquetas),
-        azar(etiquetas),
-      ]),
-    ],
+    await manager.getRepository(Usuario).save({
+      nombre: 'Administrador',
+      email: 'admin@album.com',
+      password: passwordAdmin,
+      rol: Rol.ADMIN,
+    });
+
+    const azar = <T>(lista: T[]) =>
+      lista[
+        Math.floor(Math.random() * lista.length)
+      ];
+
+    for (let i = 1; i <= 20; i++) {
+      await manager.getRepository(Foto).save({
+        titulo: `Foto ${i}`,
+        calificacion:
+          Math.round(Math.random() * 50) / 10,
+        ruta: `https://picsum.photos/id/${i * 10}/600/400`,
+        album: azar(albumes),
+        etiquetas: [
+          ...new Set([
+            azar(etiquetas),
+            azar(etiquetas),
+          ]),
+        ],
+      });
+    }
   });
+
+  console.log('Seed completado correctamente');
+  console.log('Ambiente:', produccion ? 'Produccion' : 'Desarrollo');
+  console.log('3 albumes, 6 etiquetas y 20 fotos');
+  console.log('Administrador: admin@album.com');
+} finally {
+  await app.close();
 }
-
-console.log(
-  '✓ Seed con relaciones y usuario admin completado',
-);
-
-await app.close();
