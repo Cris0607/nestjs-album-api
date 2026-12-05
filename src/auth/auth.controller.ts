@@ -8,12 +8,15 @@ import {
   Req,
 } from '@nestjs/common';
 
+import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+
 import { AuthService } from './auth.service.js';
 import { UsuariosService } from '../usuarios/usuarios.service.js';
 import { RegistroDto } from './dto/registro.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { Public } from './decorators.js';
 
+@ApiTags('auth')
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -38,6 +41,7 @@ export class AuthController {
     return this.authService.login(dto);
   }
 
+  @ApiBearerAuth()
   @Get('perfil')
   perfil(
     @Req() req: {

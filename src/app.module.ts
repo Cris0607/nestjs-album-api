@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+
+import { opcionesBD } from './config/database.js';
+
 import { FotosModule } from './fotos/fotos.module.js';
 import { AlbumesModule } from './albumes/albumes.module.js';
 import { UsuariosModule } from './usuarios/usuarios.module.js';
@@ -13,16 +16,9 @@ import { AuthModule } from './auth/auth.module.js';
     }),
 
     TypeOrmModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        type: 'postgres',
-        host: config.get('DB_HOST'),
-        port: config.get<number>('DB_PORT'),
-        username: config.get('DB_USER'),
-        password: config.get('DB_PASSWORD'),
-        database: config.get('DB_NAME'),
+      useFactory: () => ({
+        ...opcionesBD(),
         autoLoadEntities: true,
-        synchronize: true,
       }),
     }),
 
